@@ -462,6 +462,18 @@ function renderSettings(){
     h+='</div>';
   });
   h+='</section>';
+
+  /* 초안 가져오기 */
+  h+=`<section class="sec"><div class="sec-h"><h2>③ AI 초안 가져오기</h2></div>
+    <div class="rdrop" onclick="pickFiles('.xlsx,.csv').then(importDraftFiles)">
+      <div class="rdrop-t">📥 초안 파일(.xlsx / .csv)을 끌어다 놓거나 <u>클릭해서 고르세요</u></div>
+      <div class="rdrop-d">첫 줄 칸 이름이 <b>학번 | 영역 | 활동 | 초안</b>인 파일이면 학생별 활동 칸에 한꺼번에 채웁니다. (진로는 <b>희망분야</b> 칸이 있으면 함께, 행발은 활동 칸을 비워 두면 됩니다)<br>
+      · 영역은 탭 이름(자율·동아리·진로·행발·과목명), 활동은 ② 영역 관리의 활동 이름과 같게 써 주세요. 없는 활동이면 추가할지 물어봅니다.<br>
+      · 칸에 이미 글이 있으면 이어 붙이기·덮어쓰기·건너뛰기 중에서 고릅니다. 새로 채운 칸은 체크되지 않은 상태로 들어갑니다.<br>
+      · 어느 탭에서 끌어다 놓아도 됩니다. Claude에게는 아래 [초안 양식 받기]로 받은 파일을 주고 “초안 칸을 채워 달라”고 하면 됩니다(이름 없이 학번만 들어 있음).</div>
+    </div>
+    <div class="row"><button onclick="draftTemplate()">⬇ 초안 양식(CSV) 받기</button><span class="muted">명단·활동이 학번으로 들어간 빈 양식 (활동을 미리 넣어 둔 만큼 줄이 생김)</span></div>
+  </section>`;
   $('#main').innerHTML=h;
 }
 function toggleOpen(k){OPEN[k]=!OPEN[k];render();}
@@ -642,7 +654,9 @@ function renderArea(a){
 }
 function outRow(){
   const open=!!UI.neisHelp;
-  return `<div class="tb-row out"><span class="tb-label">내보내기</span>
+  return `<div class="tb-row out"><span class="tb-label">파일</span>
+    <button onclick="pickFiles('.xlsx,.csv').then(importDraftFiles)" title="학번|영역|활동|초안 파일로 활동 칸 채우기">📥 초안 가져오기</button>
+    <span class="muted">|</span>
     <button onclick="doPrint()">🖨️ 인쇄</button>
     <button onclick="exportCSV()">⬇ 엑셀(CSV)</button>
     <span class="muted">|</span>
@@ -1234,6 +1248,150 @@ async function importRosterFiles(files){
   alert(`명단 가져오기 결과 (${files.length}개 파일)\n\n${report.join('\n\n')}\n\n과목 영역의 활동 목록은 ② 영역 관리에서 넣어 주세요.`);
 }
 
+/* ================= AI 초안 가져오기 =================
+   학번 | 영역 | 활동 | 초안 (+희망분야) 표를 읽어 활동 칸에 넣는다. 인터넷 없이 이 PC 안에서만 처리. */
+function parseCSV(t){
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){row.push(cur);cur='';}
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n')i++; row.push(cur);rows.push(row);row=[];cur=''; }
+    else cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(r=>r.some(v=>String(v).trim()));
+}
+async function readCSVText(f){
+  const buf=await f.arrayBuffer();
+  let t=new TextDecoder('utf-8').decode(buf);
+  if(t.includes('�')){ try{t=new TextDecoder('euc-kr').decode(buf);}catch{} }
+  return t.replace(/^﻿/,'');
+}
+const DRAFT_COLS={hak:['학번'],area:['영역','영역구분','과목'],act:['활동','활동명','활동이름'],text:['초안','내용','특기사항','초안내용'],hope:['희망분야']};
+function draftCols(headers){
+  const idx={};
+  headers.forEach((h,i)=>{const n=normH(h);for(const k in DRAFT_COLS) if(idx[k]===undefined&&DRAFT_COLS[k].includes(n)) idx[k]=i;});
+  return idx;
+}
+/* 파일 → [{hak,area,act,text,hope}] (초안 파일이 아니면 null) */
+async function readDraftRows(f){
+  let table;
+  if(/\.csv$/i.test(f.name)) table=parseCSV(await readCSVText(f));
+  else{
+    const X=await openXlsx(f);
+    table=X.rows.map(r=>{const ks=Object.keys(r.cells).map(Number);const n=ks.length?Math.max(...ks):0;const a=[];for(let i=1;i<=n;i++)a.push(String(X.cellVal(r.cells[i])??''));return a;});
+  }
+  const hi=table.findIndex(r=>{const c=draftCols(r);return c.hak!==undefined&&c.text!==undefined;});
+  if(hi<0) return null;
+  const c=draftCols(table[hi]);
+  const g=(r,k)=>c[k]===undefined?'':String(r[c[k]]??'').replace(/\r\n?/g,'\n').trim();
+  return table.slice(hi+1).map(r=>({hak:g(r,'hak').replace(/\.0+$/,''),area:g(r,'area'),act:g(r,'act'),text:g(r,'text'),hope:g(r,'hope')})).filter(x=>/^\d{5}$/.test(x.hak));
+}
+async function isDraftFile(f){
+  if(!/\.(xlsx|csv)$/i.test(f.name)) return false;
+  try{return !!(await readDraftRows(f));}catch{return false;}
+}
+function findDraftArea(name){
+  const n=normH(name); if(!n) return null;
+  let a=DB.areas.find(x=>normH(x.name)===n); if(a) return a;
+  const kw=[[/자율/,x=>x.type==='activity'&&/자율/.test(x.name)],[/진로/,x=>x.type==='activity'&&/진로/.test(x.name)],[/동아리/,x=>x.type==='activity'&&/동아리/.test(x.name)],[/행발|행특|행동/,x=>x.type==='single']];
+  for(const [re,fn] of kw) if(re.test(n)){a=DB.areas.find(fn);if(a)return a;}
+  return DB.areas.find(x=>x.type==='subject'&&(normH(x.name).includes(n)||n.includes(normH(x.name))))||null;
+}
+async function importDraftFiles(files){
+  if(!DB||!files||!files.length) return;
+  let rows=[];const bad=[];
+  for(const f of files){
+    try{const r=await readDraftRows(f); if(!r){bad.push(`${f.name}: 첫 줄에 '학번'과 '초안' 칸이 없음`);continue;} rows.push(...r);}
+    catch(e){bad.push(`${f.name}: ${e.message.split('\n')[0]}`);}
+  }
+  rows=rows.filter(x=>x.text||x.hope);
+  if(!rows.length){alert('가져올 초안이 없습니다.'+(bad.length?'\n\n'+bad.join('\n'):'\n첫 줄 칸 이름이 학번 | 영역 | 활동 | 초안 인지 확인해 주세요.'));return;}
+  // 1) 줄마다 영역·학생·활동 찾기
+  const noArea=new Set(), noStu=new Set(), missing=new Map(), plan=[];
+  for(const x of rows){
+    const a=findDraftArea(x.area); if(!a){noArea.add(x.area||'(빈칸)');continue;}
+    let s=null; for(const rid of a.rosterIds){const r=roster(rid); s=r&&r.students.find(t=>String(t.hakbun)===x.hak); if(s)break;}
+    if(!s){noStu.add(`${x.hak}(${a.name})`);continue;}
+    let act=null;
+    if(a.type!=='single'&&x.text){
+      const d=sd(a.id,s.id);
+      act=a.acts.find(v=>normH(v.name)===normH(x.act))||d.extra.find(v=>normH(v.name)===normH(x.act))||null;
+      if(!act&&!x.act&&a.acts.length===1) act=a.acts[0];
+      if(!act){const k=a.id+'|'+normH(x.act);if(!missing.has(k))missing.set(k,{a,name:x.act,n:0});missing.get(k).n++;}
+    }
+    plan.push({x,a,s,act});
+  }
+  // 2) 작성기에 없는 활동
+  if(missing.size){
+    const list=[...missing.values()], named=list.filter(m=>m.name);
+    const ans=named.length?await askChoice(`작성기에 없는 활동 ${named.length}개`,
+      `<ul class="clist">${named.map(m=>`<li><b>${esc(m.a.name)}</b> · ${esc(m.name)} (${m.n}명)</li>`).join('')}</ul>${list.length>named.length?'<div>활동 이름이 비어 있는 줄은 건너뜁니다.</div>':''}`,
+      [['add','공통 활동으로 추가하고 채우기','② 영역 관리의 활동 목록 끝에 추가됩니다'],['skip','이 줄들은 건너뛰기','나머지 초안만 가져옵니다']]):'skip';
+    if(!ans) return;
+    if(ans==='add') for(const m of named){const v={id:uid(),name:m.name};m.a.acts.push(v);m.act=v;}
+    for(const p of plan) if(!p.act&&p.a.type!=='single'&&p.x.text){const m=missing.get(p.a.id+'|'+normH(p.x.act));p.act=m&&m.act||null;}
+  }
+  // 3) 이미 글이 있는 칸
+  const cur=p=>p.a.type==='single'?(sd(p.a.id,p.s.id).text||''):(p.act?((sd(p.a.id,p.s.id).acts[p.act.id]||{}).text||''):'');
+  const conflicts=plan.filter(p=>p.x.text&&(p.a.type==='single'||p.act)&&cur(p).trim()&&!sq(cur(p)).includes(sq(p.x.text)));
+  let mode='overwrite';
+  if(conflicts.length){
+    mode=await askChoice(`이미 글이 있는 칸 ${conflicts.length}개`,
+      `작성기에 이미 쓴 내용이 있습니다.<ul class="clist">${conflicts.slice(0,12).map(p=>`<li><b>${esc(p.s.hakbun)}</b> ${esc(p.a.name)}${p.act?' · '+esc(p.act.name):''}: “${esc(cur(p).slice(0,30))}…”</li>`).join('')}${conflicts.length>12?`<li>… 외 ${conflicts.length-12}개</li>`:''}</ul>`,
+      [['append','기존 내용 뒤에 이어 붙이기 (줄바꿈)','기존 글 다음 줄에 초안을 붙입니다'],['keep','기존 내용 그대로 두기','이 칸들은 건너뜁니다'],['overwrite','초안으로 덮어쓰기','기존 글이 지워집니다']]);
+    if(!mode) return;
+  }
+  // 4) 넣기
+  let filled=0,appended=0,kept=0,same=0,skipped=0,hopeN=0;
+  for(const p of plan){
+    const d=sd(p.a.id,p.s.id);
+    if(p.x.hope&&p.a.hope){d.hope=p.x.hope;hopeN++;}
+    if(!p.x.text) continue;
+    if(p.a.type!=='single'&&!p.act){skipped++;continue;}
+    const old=cur(p);
+    let out=p.x.text;
+    if(old.trim()){
+      if(sq(old).includes(sq(out))){same++;continue;}
+      if(mode==='keep'){kept++;continue;}
+      if(mode==='append'){out=old.trim()+'\n'+out;appended++;}
+    }
+    if(p.a.type==='single') d.text=out;
+    else (d.acts[p.act.id]??={text:'',checked:false}).text=out;
+    filled++;
+  }
+  touch();render();
+  let msg=`초안 가져오기 결과\n\n✅ 채움 ${filled}칸`;
+  if(appended) msg+=`\n· 기존 글 뒤에 이어 붙임 ${appended}칸`;
+  if(kept) msg+=`\n· 기존 글 유지(건너뜀) ${kept}칸`;
+  if(same) msg+=`\n· 이미 같은 글이 있어 그대로 둠 ${same}칸`;
+  if(hopeN) msg+=`\n✅ 희망분야 ${hopeN}명`;
+  if(skipped) msg+=`\n· 활동을 찾지 못해 건너뜀 ${skipped}줄`;
+  if(noArea.size) msg+=`\n⚠️ 영역을 찾지 못함: ${[...noArea].slice(0,6).join(', ')}`;
+  if(noStu.size) msg+=`\n⚠️ 명단에 없는 학번: ${[...noStu].slice(0,8).join(', ')}${noStu.size>8?' …':''}`;
+  if(bad.length) msg+=`\n⚠️ 읽지 못한 파일: ${bad.join(' / ')}`;
+  msg+=`\n\n새로 채운 칸은 체크되지 않은 상태입니다(이미 체크돼 있던 칸은 그대로). 확인지 인쇄 후 학생과 고른 활동을 체크하세요.`;
+  alert(msg);
+}
+/* Claude에게 줄 빈 초안 양식(이름 없이 학번만) */
+function draftTemplate(){
+  const rows=[['학번','영역','활동','초안','희망분야']];
+  const seen=new Set();
+  for(const a of DB.areas){
+    for(const rid of a.rosterIds){const r=roster(rid);if(!r)continue;
+      for(const s of sortedStudents(r)){
+        if(a.type==='single'){const k=a.id+'|'+s.hakbun;if(!seen.has(k)){seen.add(k);rows.push([s.hakbun,a.name,'','','']);}continue;}
+        for(const x of a.acts){const k=a.id+'|'+s.hakbun+'|'+x.id;if(seen.has(k))continue;seen.add(k);rows.push([s.hakbun,a.name,x.name,'','']);}
+      }}
+  }
+  if(rows.length<2){alert('명단이나 활동이 아직 없습니다. 먼저 ① 명단과 ② 영역의 활동을 넣어 주세요.');return;}
+  const csv='﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+  download(new Blob([csv],{type:'text/csv;charset=utf-8'}),`${DB.year}_초안양식.csv`);
+  toast('초안 양식을 받았습니다 (이름 없이 학번만 들어 있습니다)');
+}
+
 /* ================= 암호화 ================= */
 function b64e(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
 function b64d(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
@@ -1376,8 +1534,13 @@ window.addEventListener('drop',async e=>{
   e.preventDefault();dragDepth=0;$('#dropOverlay').classList.remove('show');document.body.classList.remove('dragging');
   const items=[...e.dataTransfer.items].filter(i=>i.kind==='file');
   const allFiles=[...e.dataTransfer.files];
-  if(allFiles.some(f=>/\.xlsx?$/i.test(f.name))){
+  if(allFiles.some(f=>/\.(xlsx?|csv)$/i.test(f.name))){
     if(!DB){alert('먼저 새 학년도 파일을 만들거나 저장 파일(.json)을 열어 주세요.');return;}
+    const drafts=[],others=[];
+    for(const f of allFiles){ if(await isDraftFile(f)) drafts.push(f); else others.push(f); }
+    if(drafts.length) await importDraftFiles(drafts);
+    if(!others.some(f=>/\.xlsx?$/i.test(f.name))){ if(others.some(f=>/\.csv$/i.test(f.name))) alert('CSV 파일의 첫 줄에 학번·초안 칸이 없어 가져오지 못했습니다.'); return; }
+    allFiles.length=0; allFiles.push(...others);
     if(UI.tab!=='settings'){alert('명단 엑셀은 ⚙️ 설정 탭의 명단 관리에 놓아 주세요.\n(나이스 업로드 양식은 각 탭의 [📤 나이스 양식 채우기] 버튼을 쓰세요)');return;}
     if(allFiles.some(f=>/\.xls$/i.test(f.name))) alert('.xls 파일은 읽을 수 없습니다. 엑셀에서 .xlsx로 다시 저장해 주세요. (.xlsx 파일만 처리합니다)');
     importRosterFiles(allFiles);return;

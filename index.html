@@ -948,9 +948,29 @@ function doPrint(){
   $('#printArea').innerHTML=h;
   window.print();
 }
-function printFinal(){
+/* 최종 탭 인쇄: 영역이 둘 이상이면 인쇄할 영역을 고르기 (마지막 선택 기억) */
+function pickPrintAreas(all){
+  return new Promise(res=>{
+    let last=null;try{last=JSON.parse(localStorage.getItem('sgb_print_final')||'null');}catch{}
+    const on=a=>!Array.isArray(last)||!all.some(x=>last.includes(x.id))||last.includes(a.id);
+    const m=document.createElement('div');m.className='modal';
+    m.innerHTML=`<div class="mbox" style="width:min(420px,94vw)"><h3>인쇄할 영역 고르기</h3><div class="hint" style="color:var(--text)">체크한 영역만 학생 카드에 들어갑니다.</div>
+      <div class="links" style="flex-direction:column;gap:8px;margin:10px 0 4px">${all.map(a=>`<label class="chk"><input type="checkbox" value="${a.id}" ${on(a)?'checked':''}> <b>${esc(a.name)}</b></label>`).join('')}</div>
+      <div class="mbtns"><span class="spacer"></span><button data-v="0">취소</button><button class="pri" data-v="1">🖨️ 인쇄</button></div></div>`;
+    document.body.appendChild(m);
+    const ok=m.querySelector('button.pri'),boxes=[...m.querySelectorAll('input')];
+    const upd=()=>{ok.disabled=!boxes.some(b=>b.checked);};boxes.forEach(b=>b.addEventListener('change',upd));upd();
+    m.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;
+      const ids=boxes.filter(x=>x.checked).map(x=>x.value);m.remove();
+      if(b.dataset.v!=='1'||!ids.length)return res(null);
+      try{localStorage.setItem('sgb_print_final',JSON.stringify(ids));}catch{}
+      res(all.filter(a=>ids.includes(a.id)));});
+  });
+}
+async function printFinal(){
   const r=finalRoster();if(!r)return;
-  const fa=finalAreas().filter(a=>a.rosterIds.includes(r.id));
+  let fa=finalAreas().filter(a=>a.rosterIds.includes(r.id));
+  if(fa.length>1){fa=await pickPrintAreas(fa);if(!fa)return;}
   let h=`<div class="ptitle">${DB.year}학년도 ${esc(fa.map(a=>a.name).join('·'))} 최종본 · ${esc(r.name)}</div>`;
   for(const s of sortedStudents(r)){
     h+=`<div class="pcard"><div class="phead"><span>${esc(s.hakbun)} ${esc(s.name)}</span></div>`;

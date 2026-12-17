@@ -171,6 +171,30 @@ button.big{padding:8px 18px;font-size:15px}
 .ntbl td{padding:5px 10px;border-bottom:1px solid #eef1f5}
 .ntbl tr{cursor:pointer}.ntbl tbody tr:hover{background:#f5f7fa}.ntbl tr.cur{background:var(--pri-soft)}
 @media (max-width:640px){.pairv{grid-template-columns:1fr}.barrow .bl{width:100%}}
+.hbt{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.hbt-h,.hbr{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.3fr);gap:12px;padding:10px 14px}
+.hbt-h{background:#f8f9fb;color:var(--muted);font-size:13px;font-weight:600;border-bottom:2px solid var(--line)}
+.hbr{border-bottom:1px solid var(--line);align-items:start}.hbr:last-child{border-bottom:0}
+.hb-nm{font-weight:800;font-size:16px}
+.hb-gr{display:flex;gap:4px;margin-top:8px}
+.hb-gr button{width:30px;height:30px;padding:0;font-weight:800}
+.hb-gr button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.hb-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.hb-chip{background:var(--pri-soft);color:var(--pri);font-weight:800;font-size:12px;padding:2px 7px;border-radius:4px}
+.hb-chip span{font-weight:400;color:var(--text);margin-left:4px}
+.hb-warn{color:var(--bad);font-size:12px;margin-left:6px}
+.hb-tf label{display:block;font-size:12px;color:var(--muted);margin:6px 0 2px}.hb-tf label:first-child{margin-top:0}
+.hb-tf textarea{min-height:0;font-size:14px}
+.hb-out{white-space:pre-wrap;font-size:13px;line-height:1.6;background:#f5f7fa;border-radius:6px;padding:8px 10px;min-height:110px}
+.hbpick{width:min(1100px,96vw);max-height:92vh;overflow:auto;padding-bottom:0}
+.hb-cat h4{margin:14px 0 4px;font-size:15px;border-top:2px solid var(--text);padding-top:6px}
+.hb-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:0 16px}
+.hb-items label{display:grid;grid-template-columns:20px 24px minmax(0,1fr);gap:6px;padding:7px 4px;cursor:pointer;font-size:14px;line-height:1.4;border-bottom:1px solid var(--line)}
+.hb-items input{width:17px;height:17px;margin:1px 0 0}
+.hb-items .n{font-weight:800;color:var(--muted)}
+.hb-items label:has(input:checked){background:var(--pri-soft)}.hb-items label:has(input:checked) .n{color:var(--pri)}
+.hb-stick{position:sticky;bottom:0;background:#fff;padding:10px 0;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:10px}
+@media (max-width:900px){.hbt-h{display:none}.hbr{grid-template-columns:1fr;gap:8px}}
 @media print{
   @page{size:A4;margin:12mm}
   header,main,#toast,.modal{display:none!important}
@@ -664,7 +688,7 @@ function renderArea(a){
     return;
   }
   const studs=sortedStudents(r);
-  const view=a.type==='single'?'single':(a.inFinal?'act':(UI.view[a.id]||'act'));
+  const view=a.type==='single'?(UI.view[a.id]==='trait'?'trait':'single'):(a.inFinal?'act':(UI.view[a.id]||'act'));
   let filter=UI.filter[a.id]||'all';
   /* 개별 활동 목록(이 명단 학생들, 같은 이름은 하나로) — 보기 필터일 뿐, 다른 학생에게 칸을 만들지 않음 */
   const exNames=new Map();let exStu=0;
@@ -677,7 +701,9 @@ function renderArea(a){
     const rids=a.rosterIds.filter(id=>roster(id));
     h+=`<div class="grp">${rids.map(id=>`<button class="${id===r.id?'on':''}" onclick="UI.cls['${a.id}']='${id}';render()">${esc(roster(id).name)}</button>`).join('')}</div><span class="muted">|</span>`;
   }else h+=`<span class="muted">명단: <b>${esc(r.name)}</b></span><span class="muted">|</span>`;
-  if(view!=='single'){
+  if(a.type==='single') h+=`<div class="grp"><button class="${view==='single'?'on':''}" onclick="setView('${a.id}','single')">✏️ 작성</button><button class="${view==='trait'?'on':''}" onclick="setView('${a.id}','trait')">🧩 성향 체크</button></div>`;
+  if(view==='trait') h+=`<button onclick="hbCopyAll('${a.id}')" title="성향과 관찰(또는 1인1역)을 쓴 학생의 AI 요청 글을 모두 복사">📋 작성된 학생 전체 복사</button><button onclick="hbExportXlsx('${a.id}')" title="AI에게 줄 엑셀: AI가 '초안' 칸을 채워 돌려주면 [📥 초안 가져오기]로 행발 칸에 한 번에 넣습니다">🤖 AI 요청 엑셀 받기</button>`;
+  if(view!=='single'&&view!=='trait'){
     if(a.inFinal) h+=`<button onclick="go('final')">📋 병합은 최종 탭에서 →</button>`;
     else h+=`<div class="grp"><button class="${view==='act'?'on':''}" onclick="setView('${a.id}','act')">✏️ 활동 입력</button><button class="${view==='merge'?'on':''}" onclick="setView('${a.id}','merge')">📋 병합</button></div>`;
     if(view==='act') h+=`<select onchange="UI.filter['${a.id}']=this.value;render();window.scrollTo(0,0)"><option value="all">활동 전체 보기</option>${a.acts.length?`<optgroup label="공통 활동">${a.acts.map(x=>`<option value="${x.id}" ${filter===x.id?'selected':''}>${esc(x.name)}만 보기</option>`).join('')}</optgroup>`:''}${exStu?`<optgroup label="개별 활동"><option value="ex:*" ${filter==='ex:*'?'selected':''}>개별 활동 모두 (${exStu}명)</option>${[...exNames].sort((p,q)=>q[1]-p[1]||p[0].localeCompare(q[0],'ko')).map(([n,c])=>`<option value="exn:${esc(n)}" ${filter==='exn:'+n?'selected':''}>${esc(n)} (${c}명)</option>`).join('')}</optgroup>`:''}</select>`;
@@ -702,6 +728,7 @@ function renderArea(a){
   if(view==='act'&&!a.acts.length) h+=`<div class="hint">공통 활동이 없습니다. <a href="#" onclick="OPEN['a${a.id}']=true;go('settings');return false">설정에서 활동 추가</a> 또는 학생별 [+ 개별 활동]을 쓰세요.</div>`;
   if(!studs.length) h+=`<div class="empty">명단에 학생이 없습니다.</div>`;
   if(view==='act'&&isExF(filter)) h+=`<div class="hint">개별 활동이 있는 학생만 보고 있습니다. 보기만 바뀌고, 다른 학생에게는 아무것도 추가되지 않습니다. <a href="#" onclick="UI.filter['${a.id}']='all';render();return false">활동 전체 보기로</a></div>`;
+  if(view==='trait'){h+=hbTable(a,studs);$('#main').innerHTML=h;return;}
   for(const s of studs){
     if(view==='act'&&isExF(filter)&&!actsFor(a,sd(a.id,s.id)).some(x=>actMatch(x,filter))) continue;
     if(view==='act') h+=actCard(a,s,filter);
@@ -716,7 +743,7 @@ function outRow(){
     <button onclick="pickFiles('.xlsx,.csv').then(importDraftFiles)" title="학번|영역|활동|초안 파일로 활동 칸 채우기">📥 초안 가져오기</button>
     <span class="muted">|</span>
     <button onclick="doPrint()">🖨️ 인쇄</button>
-    <button onclick="exportCSV()">⬇ 엑셀(CSV)</button>
+    <button onclick="exportCSV()" title="지금 탭의 작성 내용을 확인·보관용 표로 받기 (나이스 업로드용 아님)">⬇ 작성 내용 엑셀</button>
     <span class="muted">|</span>
     <button class="pri" onclick="neisFill()">📤 나이스 양식 채우기</button>
     <button onclick="openNeis()" title="나이스 화면에 학생마다 직접 붙여 넣을 때: 학번 순 복사 → 다음">🧭 입력 도우미</button>
@@ -1605,6 +1632,96 @@ async function saveFile(saveAs,silent){
   }finally{saving=false;}
 }
 
+
+/* ================= 🧩 행발 성향 체크 (행발 탭 안의 보기) =================
+   학생마다 sd(행발,학생).hb = {grade, traits:[1~60], role, obs, y1} 에 저장 */
+const HB_T=[
+["성실성과 기본 생활",["지각이나 결석 없이 규칙적인 등교 습관을 유지하며 하루 일과를 안정적으로 시작함.","학교와 학급의 기본 규칙을 준수하며 주어진 약속을 지키려는 책임감이 뚜렷함.","당번 활동이나 청소 등 궂은일도 맡은 구역을 끝까지 책임감 있게 마무리함.","주변 정돈과 학습 준비물 챙기기 등 기본적인 자기관리 능력이 안정적임.","기한이 정해진 과제나 제출물을 미루지 않고 제때 처리하는 계획성이 보임.","단정한 복장과 예의 바른 태도로 교사와 또래에게 일관된 모습을 보임.","눈앞의 요령보다 원칙과 절차를 중요하게 여기며 묵묵히 본분을 다함.","한 번 시작한 일은 결과가 만족스럽지 않더라도 중도에 포기하지 않고 끝까지 완수함.","작은 일에도 소홀하지 않는 꼼꼼함을 바탕으로 맡은 역할을 안정적으로 수행함.","자신의 말과 행동에 책임을 지려 하며 실수가 생겼을 때 변명하기보다 먼저 바로잡으려 함."]],
+["학습 태도와 탐구 자세",["수업 시간에 흐트러짐 없는 자세로 경청하며 핵심 내용을 꾸준히 기록하는 태도를 지님.","이해가 되지 않는 부분은 그냥 넘기지 않고 질문하거나 스스로 자료를 찾아 해결하려 함.","자신의 학습 수준과 취약한 부분을 객관적으로 파악하여 보완하려는 자세를 보임.","단순 암기보다 원리와 근거를 이해하는 데 시간을 들이는 신중한 학습 성향을 지님.","시험이나 평가 이후 결과에 연연하기보다 오답 원인을 점검하며 다음을 대비함.","관심 분야에 대한 몰입도가 높아 스스로 주제를 정해 탐구를 이어가는 자기주도적 면모가 있음.","조용한 태도로 꾸준히 학습 페이스를 유지하며 기복 없는 성실함을 드러냄.","교사의 피드백을 열린 태도로 수용하고 곧바로 과제나 학습 방법에 반영하려 노력함.","복잡한 문제나 낯선 과제를 마주해도 당황하지 않고 차근차근 단계를 나누어 접근함.","경쟁심에 휘둘리기보다 이전보다 나아지려는 태도로 묵묵히 학습에 임함."]],
+["대인관계와 의사소통",["친구의 이야기를 중간에 끊지 않고 끝까지 들어주는 차분한 경청 태도로 주변의 신뢰를 얻음.","상대의 입장과 상황을 먼저 헤아려 말과 행동을 조심하는 사려 깊은 성격을 지님.","원만한 성격으로 특정 무리에 치우치지 않고 다양한 친구들과 두루 어울림.","과장 없이 담백하고 진솔한 표현으로 자신의 생각을 분명하고 예의 있게 전달함.","밝은 표정과 유머로 어색하거나 무거운 학급 분위기를 자연스럽게 풀어주는 역할을 함.","의견 차이가 생겨도 감정을 앞세우기보다 차분한 대화를 통해 접점을 찾으려 함.","자신과 성향이 다른 친구의 방식도 존중하며 편견 없이 대하는 유연함을 보임.","소외되거나 적응에 어려움을 겪는 친구에게 부담을 주지 않는 선에서 자연스럽게 다가감.","칭찬이나 감사 인사를 아끼지 않아 주변 또래들에게 긍정적인 태도를 전함.","불필요한 다툼이나 소문에 휩쓸리지 않으며 일정한 선을 지킬 줄 아는 절제력이 있음."]],
+["협업과 공동체 의식",["모둠 활동에서 앞에 나서기보다 빈틈이 생기는 역할을 자발적으로 맡아 팀을 뒷받침함.","자신의 주장만 고집하지 않고 팀원들의 의견을 종합하여 합리적인 방향으로 조율함.","공동의 목표를 위해 개인의 수고를 마다하지 않으며 끝까지 협동심을 발휘함.","학급 행사나 단체 활동에서 분위기를 다잡고 참여를 독려하는 추진력을 보임.","눈에 잘 띄지 않는 준비 작업과 뒷정리까지 챙기며 공동체를 생각하는 태도가 깊음.","어려운 과제를 해결하는 친구에게 답을 알려주기보다 함께 고민하며 도와주는 태도를 보임.","리더의 지시를 정확히 이해하고 실천하며 구성원으로서의 역할을 안정적으로 해냄.","갈등 상황에서 한쪽 편을 들기보다 중립적인 시각으로 상황을 정리하려 노력함.","학급 내 전달 사항을 꼼꼼히 공유하고 누락된 친구를 챙기는 세심한 책임감을 지님.","팀의 결과가 아쉬울 때도 남 탓을 하지 않고 자신이 기여할 수 있는 부분을 먼저 돌아봄."]],
+["정서 안정과 내면",["갑작스러운 상황 변화나 긴장되는 순간에도 감정의 동요가 적고 침착함을 유지함.","신중하고 차분한 성격으로 섣부른 판단보다 충분한 고민을 거친 뒤 행동으로 옮김.","원하는 결과를 얻지 못했을 때 오래 좌절하지 않고 빠르게 마음을 추스르며 다시 도전함.","남의 시선이나 평가에 지나치게 흔들리지 않고 자신만의 기준과 페이스를 지킴.","겸손한 태도로 자신의 성과를 내세우지 않으며 묵묵히 할 일을 이어가는 성숙함이 있음.","겉으로 표현은 적지만 내면이 단단하고 일관된 태도로 주변에 안정감을 줌.","매사에 긍정적인 시각을 유지하며 힘든 일정 속에서도 여유를 잃지 않으려 노력함.","호기심이 많고 새로운 환경이나 활동에도 주저하기보다 기꺼이 경험해 보려는 개방성을 지님.","솔직하고 꾸밈없는 성격으로 자신의 장단점을 담백하게 인정할 줄 암.","감정 기복을 스스로 조절하려는 의지가 있으며 힘든 상황에서도 타인에게 화풀이하지 않음."]],
+["조용한 학생과 성장형",["말수가 많지는 않으나 주어진 역할과 학급 활동에 빠지지 않고 묵묵히 참여함.","초반에는 다소 소극적인 모습을 보였으나 시간이 지나며 점차 학급 분위기에 자연스럽게 녹아듦.","흥미가 낮은 영역에서는 집중력이 다소 흔들리기도 하나 관심을 둔 활동에는 높은 몰입도를 보임.","낯선 상황에서는 먼저 나서기 어려워하나 친분이 쌓인 친구들 앞에서는 밝고 친근한 면모를 드러냄.","직설적이고 솔직한 표현을 쓰는 편이지만 악의가 없으며 상대의 반응을 살피며 말하려 노력함.","생활 리듬이나 학습 태도에 다소 기복이 있었으나 스스로 문제점을 인식하고 점차 개선하려는 모습을 보임.","혼자 조용히 집중하는 환경을 선호하나 필요한 경우 또래들과 무리 없이 호흡을 맞춤.","즉흥적으로 움직이는 경향이 있었으나 일정을 기록하고 점검하는 습관을 들이며 점차 차분해짐.","결과에 대한 조급함이 있었으나 과정을 차근차근 다지는 방향으로 태도를 조절해 나가고 있음.","겉으로 드러나는 적극성은 크지 않으나 기본적인 예의와 학급 질서를 잘 지키며 안정적으로 생활함."]]
+];
+const pad2=n=>String(n).padStart(2,'0');
+const hbShort=n=>HB_T[Math.floor((n-1)/10)]?.[1][(n-1)%10]||'';
+const hbOf=(a,s)=>{const d=sd(a.id,s.id);return d.hb??={grade:'',traits:[],role:'',obs:'',y1:''};};
+const hbFilled=h=>!!(h&&(h.grade||(h.traits||[]).length||h.role||h.obs||h.y1));
+function hbText(s,h){
+  const tr=(h.traits||[]).slice().sort((x,y)=>x-y);
+  let t=`${s.hakbun} ${s.name}(${h.grade||'등급?'})\n성향: ${tr.map(pad2).join(', ')||'-'}`;
+  if(h.role)t+=`\n1인1역: ${h.role}`;
+  t+=`\n관찰: ${h.obs||'-'}`;
+  if(h.y1)t+=`\n1학년 행발(성향 참고용): ${h.y1}`;
+  return t;
+}
+function hbTable(a,studs){
+  const done=studs.filter(s=>{const h=sd(a.id,s.id).hb;return h&&(h.traits||[]).length&&(h.role||h.obs);}).length;
+  let h=`<div class="hint">등급과 성향(3~5개)을 고르고 1인1역·관찰을 쓰면 오른쪽에 <b>AI에 보낼 글</b>이 자동으로 만들어집니다. 고른 성향 문장은 그대로 옮기지 않고 녹여서 씁니다. 다 쓴 학생 ${done}/${studs.length}명</div>`;
+  h+=`<div class="hbt"><div class="hbt-h"><span>학생과 등급</span><span>성향 (3~5개)</span><span>1인1역, 관찰, 1학년 행발</span><span>AI에 보낼 글</span></div>`;
+  for(const s of studs) h+=hbRow(a,s);
+  return h+'</div>';
+}
+function hbRow(a,s){
+  const d=sd(a.id,s.id),hb=d.hb||{},tr=(hb.traits||[]).slice().sort((x,y)=>x-y),n=tr.length,k=a.id+'_'+s.id,b=nb(d.text||'');
+  return `<div class="hbr" id="c_${s.id}">
+  <div><div class="hb-nm">${esc(s.hakbun)} ${esc(s.name)}</div><div class="hb-gr">${['A','B','C','D'].map(g=>`<button class="${hb.grade===g?'on':''}" onclick="hbGrade('${a.id}','${s.id}','${g}')">${g}</button>`).join('')}</div></div>
+  <div><div class="hb-chips">${tr.map(t=>`<span class="hb-chip" title="${esc(hbShort(t))}">${pad2(t)}<span>${esc(hbShort(t).slice(0,14))}…</span></span>`).join('')}</div>
+    <button class="sm" onclick="hbPick('${a.id}','${s.id}')">성향 고르기 (${n})</button>${n&&(n<3||n>5)?`<span class="hb-warn">${n<3?'3개 이상 권장':'5개 이하 권장'}</span>`:''}</div>
+  <div class="hb-tf"><label>1인1역 (선택, 없으면 비워 두기)</label><textarea rows="1" data-f="role" data-a="${a.id}" data-s="${s.id}" oninput="hbInput(this)">${esc(hb.role||'')}</textarea>
+    <label>관찰 (사례, 학업, 특별한 상황)</label><textarea rows="2" data-f="obs" data-a="${a.id}" data-s="${s.id}" oninput="hbInput(this)">${esc(hb.obs||'')}</textarea>
+    <label>1학년 행발 (선택, 원문 그대로 붙여 넣기)</label><textarea rows="1" data-f="y1" data-a="${a.id}" data-s="${s.id}" oninput="hbInput(this)">${esc(hb.y1||'')}</textarea></div>
+  <div><div class="hb-out" id="hbo_${k}">${esc(hbText(s,hb))}</div>
+    <div class="mfoot" style="margin-top:6px"><button class="sm pri" onclick="hbCopy('${a.id}','${s.id}')">📋 복사</button><span class="spacer"></span><a href="#" class="muted" onclick="UI.view['${a.id}']='single';render();setTimeout(()=>jump('${s.id}'),50);return false" title="이 학생의 행발 작성 칸으로">행발 칸 ${fmt(b)}B →</a></div></div>
+  </div>`;
+}
+function hbStu(aid,sid){for(const rid of area(aid).rosterIds){const s=roster(rid)?.students.find(x=>x.id===sid);if(s)return s;}return null;}
+function hbOut(aid,sid){const el=document.getElementById('hbo_'+aid+'_'+sid);if(el)el.textContent=hbText(hbStu(aid,sid),sd(aid,sid).hb||{});}
+function hbInput(t){const a=area(t.dataset.a),s=hbStu(a.id,t.dataset.s);hbOf(a,s)[t.dataset.f]=t.value;grow(t);hbOut(a.id,s.id);touch();}
+function hbGrade(aid,sid,g){const h=hbOf(area(aid),hbStu(aid,sid));h.grade=h.grade===g?'':g;touch();render();}
+function hbCopy(aid,sid){copyText(hbText(hbStu(aid,sid),sd(aid,sid).hb||{}));}
+function hbCopyAll(aid){
+  const a=area(aid),r=curRoster(a);if(!r)return;
+  const t=sortedStudents(r).filter(s=>{const h=sd(a.id,s.id).hb;return h&&(h.traits||[]).length&&(h.role||h.obs);}).map(s=>hbText(s,sd(a.id,s.id).hb)).join('\n\n');
+  if(t)copyText(t);else toast('성향과 관찰을 쓴 학생이 없어요');
+}
+function hbPick(aid,sid){
+  const a=area(aid),s=hbStu(aid,sid),h=hbOf(a,s);
+  const m=document.createElement('div');m.className='modal';
+  const cnt=()=>{const n=h.traits.length;return `${n}개 골랐어요${n>5?' (5개 이하 권장)':n&&n<3?' (3개 이상 권장)':''}`;};
+  m.innerHTML=`<div class="mbox hbpick"><h3>${esc(s.hakbun)} ${esc(s.name)} 성향 고르기</h3><div class="hint">해당하는 성향을 3~5개 고르세요. 고른 문장은 그대로 옮기지 않고 녹여서 씁니다.</div>
+    ${HB_T.map(([c,list],ci)=>`<div class="hb-cat"><h4>${ci+1}. ${esc(c)}</h4><div class="hb-items">${list.map((x,i)=>{const n=ci*10+i+1;return `<label><input type="checkbox" data-t="${n}" ${h.traits.includes(n)?'checked':''}><span class="n">${pad2(n)}</span><span>${esc(x)}</span></label>`;}).join('')}</div></div>`).join('')}
+    <div class="hb-stick"><span id="hbCnt">${cnt()}</span><button class="pri" data-done>완료</button></div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('change',e=>{const n=+e.target.dataset.t;if(!n)return;h.traits=e.target.checked?[...new Set([...h.traits,n])]:h.traits.filter(x=>x!==n);m.querySelector('#hbCnt').textContent=cnt();touch();});
+  const close=()=>{m.remove();document.removeEventListener('keydown',esc_);render();setTimeout(()=>{const el=document.getElementById('c_'+sid);if(el)el.scrollIntoView({block:'center'});},30);};
+  const esc_=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',esc_);
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-done]'))close();});
+}
+/* 🤖 AI 요청 엑셀: 학번|영역|활동|초안 형식(초안 가져오기와 같은 칸) + 성향 자료. AI가 '초안'을 채워 돌려주면 그대로 가져오기 */
+async function hbExportXlsx(aid){
+  if(typeof JSZip==='undefined'){alert('엑셀 기능을 불러오지 못했습니다.');return;}
+  const a=area(aid),r=curRoster(a);if(!r)return;
+  const list=sortedStudents(r).filter(s=>{const h=sd(a.id,s.id).hb;return h&&((h.traits||[]).length||h.obs||h.role);});
+  if(!list.length){toast('성향이나 관찰을 쓴 학생이 없어요');return;}
+  const rows=[['학번','영역','활동','초안','등급','성향 번호','성향 문장','1인1역','관찰','1학년 행발(성향 참고용)','AI 요청 글']];
+  for(const s of list){const h=sd(a.id,s.id).hb,tr=(h.traits||[]).slice().sort((x,y)=>x-y);
+    rows.push([String(s.hakbun),a.name,'','',h.grade||'',tr.map(pad2).join(', '),tr.map(n=>pad2(n)+'. '+hbShort(n)).join('\n'),h.role||'',h.obs||'',h.y1||'',hbText(s,h)]);}
+  const guide=[['AI에게 부탁할 내용'],
+    [`'${a.name}' 시트의 학생마다 '초안' 칸에 행동특성 및 종합의견을 써 주세요. 다른 칸과 첫 줄(칸 이름)은 바꾸지 말고 이 엑셀 그대로 돌려주세요.`],
+    [`· 한 학생당 ${fmt(a.limit)}바이트 이내 (한글 1자 3바이트, 영문·숫자·공백 1바이트, 엔터 1바이트 → 한글 약 ${Math.floor(a.limit/3)}자)`],
+    ['· 근거: 등급, 성향 문장, 1인1역, 관찰만 씁니다. 1학년 행발은 성향 참고용이며 문장을 옮기지 않습니다.'],
+    ['· 성향 문장은 그대로 옮기지 않고 관찰 사례와 함께 자연스럽게 녹여 씁니다. 등급은 글의 칭찬 정도를 정하는 참고입니다.'],
+    ["· 문장은 명사형(~함, ~임, ~보임)으로 끝냅니다. '학생은', 학생 이름을 주어로 쓰지 않습니다."],
+    ['· 2026 기재요령에서 금지한 내용(대회·수상, 대학명·기관명·상호명, 부모 직업, 자격증, 어학시험, 해외 활동 등)은 쓰지 않습니다.'],
+    ['· 학생마다 표현을 다르게 쓰고, 상투적인 말(적극적으로 참여함, 성실한 태도 등)을 반복하지 않습니다.'],
+    [''],['돌려받은 엑셀은 생기부 작성기의 [📥 초안 가져오기]로 넣으면 학생별 행발 칸에 한 번에 들어갑니다.']];
+  const s1=xSheet(rows,[9,8,6,60,6,12,48,24,40,30,40],(ri,ci)=>ci===3?4:2);
+  const s2=xSheet(guide,[110],()=>2);
+  const blob=await xlsxBlob([{name:a.name.replace(/[\[\]:*?\/\\]/g,'').slice(0,28)||'행발',xml:s1,rows},{name:'안내',xml:s2,rows:guide}]);
+  download(blob,`${DB.year}_${a.name}_AI요청_${r.name}.xlsx`);
+  toast(`${list.length}명 AI 요청 엑셀을 받았습니다 (학생 이름이 들어 있는 암호화되지 않은 파일)`);
+}
 /* ================= 🔍 점검 (모두 이 PC 안에서만 계산) ================= */
 const hashStr=s=>{let h=5381;s=String(s);for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36);};
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -2120,6 +2237,17 @@ function xSheet(rows,widths,styleOf){
   const body=rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>xC(colName(ci+1)+(ri+1),v,ri===0?1:styleOf(ri,ci))).join('')}</row>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${XNS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${body}</sheetData><autoFilter ref="A1:${colName(widths.length)}${Math.max(1,rows.length)}"/></worksheet>`;
 }
+/* 시트 여러 개로 xlsx 만들기: [{name, xml(xSheet 결과), rows}] */
+async function xlsxBlob(sheets){
+  const zip=new JSZip(),N=sheets.length,ids=[...Array(N)].map((_,i)=>i+1),names=sheets.map(x=>x.name);
+  zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${ids.map(i=>`<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+  zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${XNS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><definedNames>${sheets.map((x,j)=>[j+1,x.rows]).map(([i,r])=>`<definedName name="_xlnm._FilterDatabase" localSheetId="${i-1}" hidden="1">'${names[i-1]}'!$A$1:$${colName(r[0].length)}$${r.length}</definedName>`).join('')}</definedNames></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${ids.map(i=>`<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}<Relationship Id="rId${N+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.file('xl/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${XNS}"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EFFD"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE8EA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6DC"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFDDE2E8"/></left><right style="thin"><color rgb="FFDDE2E8"/></right><top style="thin"><color rgb="FFDDE2E8"/></top><bottom style="thin"><color rgb="FFDDE2E8"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5"><xf/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf fillId="3" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf fillId="4" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+  sheets.forEach((x,i)=>zip.file(`xl/worksheets/sheet${i+1}.xml`,x.xml));
+  return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
 async function exportCheckXlsx(){
   if(typeof JSZip==='undefined'){alert('엑셀 기능을 불러오지 못했습니다.');return;}
   const R=CK||runCheck(UI.chk?.scope||'all');const hide=k=>isOk(k);
@@ -2144,15 +2272,7 @@ async function exportCheckXlsx(){
   for(const c of R.common)if(!hide(c.key))cr.push(['같은 문구',c.a.name,c.p,c.n,c.per.length,c.per.map(v=>v.x.s.hakbun).join(', ')]);
   for(const c of R.cliche)cr.push(['상투어'+(c.strong?' (많음)':''),'',c.p,c.n,c.per.length,c.per.map(v=>v.x.s.hakbun).join(', ')]);
   const s3=xSheet(cr,[14,10,40,8,8,60],()=>2);
-  const zip=new JSZip();
-  zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${[1,2,3].map(i=>`<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
-  zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
-  const names=['점검','겹친 글','같은 문구·상투어'];
-  zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${XNS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><definedNames>${[[1,rows],[2,pr],[3,cr]].map(([i,r])=>`<definedName name="_xlnm._FilterDatabase" localSheetId="${i-1}" hidden="1">'${names[i-1]}'!$A$1:$${colName(r[0].length)}$${r.length}</definedName>`).join('')}</definedNames></workbook>`);
-  zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[1,2,3].map(i=>`<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
-  zip.file('xl/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${XNS}"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EFFD"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE8EA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6DC"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFDDE2E8"/></left><right style="thin"><color rgb="FFDDE2E8"/></right><top style="thin"><color rgb="FFDDE2E8"/></top><bottom style="thin"><color rgb="FFDDE2E8"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5"><xf/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf fillId="3" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf fillId="4" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
-  zip.file('xl/worksheets/sheet1.xml',s1);zip.file('xl/worksheets/sheet2.xml',s2);zip.file('xl/worksheets/sheet3.xml',s3);
-  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const blob=await xlsxBlob([{name:'점검',xml:s1,rows},{name:'겹친 글',xml:s2,rows:pr},{name:'같은 문구·상투어',xml:s3,rows:cr}]);
   const sc=UI.chk?.scope&&UI.chk.scope!=='all'?area(UI.chk.scope)?.name:'전체';
   download(blob,`${DB.year}_점검_${sc}.xlsx`);
   toast('점검용 엑셀을 받았습니다 (업로드용 아님 · 암호화되지 않은 파일)');

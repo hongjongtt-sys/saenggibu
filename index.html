@@ -865,12 +865,14 @@ function onMergeInput(t){
 
 /* 최종 탭 (자율·진로 병합 모음) */
 function renderFinal(){
-  const r=finalRoster(), fa=finalAreas().filter(a=>r&&a.rosterIds.includes(r.id));
+  const r=finalRoster(), faAll=finalAreas().filter(a=>r&&a.rosterIds.includes(r.id));
+  const fv=finalViewArea(faAll), fa=fv?[fv]:faAll;
   if(!r){$('#main').innerHTML=`<div class="empty">최종 탭 영역(${esc(finalAreas().map(a=>a.name).join(', '))})에 연결된 명단이 없습니다.<br><br><button class="pri" onclick="go('settings')">설정으로</button></div>`;return;}
-  const other=finalAreas().filter(a=>!fa.includes(a));
+  const other=finalAreas().filter(a=>!faAll.includes(a));
   const studs=sortedStudents(r);
   let h=`<div class="toolbar"><div class="tb-row"><span class="muted">명단: <b>${esc(r.name)}</b></span><span class="muted">|</span>
     <select onchange="jump(this.value);this.selectedIndex=0"><option value="">학생 바로가기…</option>${studs.map(s=>`<option value="${s.id}">${esc(s.hakbun)} ${esc(s.name)}</option>`).join('')}</select>
+    ${faAll.length>1?`<select title="보기만 바뀝니다 (인쇄도 보이는 영역만)" onchange="UI.finalView=this.value;render();window.scrollTo(0,0)"><option value="all">영역 전체 보기</option>${faAll.map(a=>`<option value="${a.id}" ${fv===a?'selected':''}>${esc(a.name)}만 보기</option>`).join('')}</select>`:''}
     </div>${outRow()}</div>`;
   if(other.length) h+=`<div class="warnbox">${esc(other.map(a=>a.name).join(', '))}은(는) 명단이 '${esc(r.name)}'와 달라 여기 표시되지 않습니다. 설정에서 같은 명단으로 연결하세요.</div>`;
   h+=`<div class="stats">`;
@@ -890,6 +892,8 @@ function renderFinal(){
   }
   $('#main').innerHTML=h;
 }
+/* 최종 탭 '영역 ○○만 보기' (보기 필터 · 인쇄와 입력 도우미도 따름) */
+function finalViewArea(list){const v=UI.finalView;return v&&v!=='all'?(list.find(a=>a.id===v)||null):null;}
 function remerge(aid,sid){sd(aid,sid).merged=null;touch();render();}
 function keepMerge(aid,sid){const a=area(aid),d=sd(aid,sid);d.merged.base=autoText(a,d);touch();render();}
 function copyMerged(aid,sid){const a=area(aid);copyText(mergedState(a,sd(aid,sid)).text);}
@@ -971,7 +975,9 @@ function pickPrintAreas(all){
 async function printFinal(){
   const r=finalRoster();if(!r)return;
   let fa=finalAreas().filter(a=>a.rosterIds.includes(r.id));
-  if(fa.length>1){fa=await pickPrintAreas(fa);if(!fa)return;}
+  const fv=finalViewArea(fa);
+  if(fv) fa=[fv];
+  else if(fa.length>1){fa=await pickPrintAreas(fa);if(!fa)return;}
   let h=`<div class="ptitle">${DB.year}학년도 ${esc(fa.map(a=>a.name).join('·'))} 최종본 · ${esc(r.name)}</div>`;
   for(const s of sortedStudents(r)){
     h+=`<div class="pcard"><div class="phead"><span>${esc(s.hakbun)} ${esc(s.name)}</span></div>`;
@@ -2315,7 +2321,7 @@ function neisState(a,sid){if(!areaText(a,sid).trim())return 'none';const v=DB.ne
 async function openNeis(){
   let a=area(UI.tab);
   if(UI.tab==='final'){const r=finalRoster();const fa=finalAreas().filter(x=>r&&x.rosterIds.includes(r.id));
-    if(!fa.length)return;a=fa.length===1?fa[0]:area(await askChoice('어느 영역을 넣을까요?','나이스 화면에 붙여 넣을 영역을 고르세요.',fa.map(x=>[x.id,x.name,''])));}
+    if(!fa.length)return;const fv=finalViewArea(fa);a=fv?fv:fa.length===1?fa[0]:area(await askChoice('어느 영역을 넣을까요?','나이스 화면에 붙여 넣을 영역을 고르세요.',fa.map(x=>[x.id,x.name,''])));}
   if(!a)return;UI.neisMode=a.id;UI.neisFrom=UI.tab;UI.neisCur=null;render();window.scrollTo(0,0);
 }
 function closeNeis(){UI.neisMode=null;render();}

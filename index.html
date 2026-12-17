@@ -666,7 +666,10 @@ function renderArea(a){
   const studs=sortedStudents(r);
   const view=a.type==='single'?'single':(a.inFinal?'act':(UI.view[a.id]||'act'));
   let filter=UI.filter[a.id]||'all';
-  if(filter!=='all'&&!a.acts.some(x=>x.id===filter)) filter=UI.filter[a.id]='all';
+  /* 개별 활동 목록(이 명단 학생들, 같은 이름은 하나로) — 보기 필터일 뿐, 다른 학생에게 칸을 만들지 않음 */
+  const exNames=new Map();let exStu=0;
+  for(const s of studs){const ex=sd(a.id,s.id).extra||[];if(ex.length)exStu++;const seen=new Set();for(const x of ex){const n=exName(x);if(seen.has(n))continue;seen.add(n);exNames.set(n,(exNames.get(n)||0)+1);}}
+  if(filter!=='all'&&!(isExF(filter)?(filter==='ex:*'?exStu>0:exNames.has(filter.slice(4))):a.acts.some(x=>x.id===filter))) filter=UI.filter[a.id]='all';
 
   /* 툴바 */
   let h=`<div class="toolbar"><div class="tb-row">`;
@@ -677,7 +680,7 @@ function renderArea(a){
   if(view!=='single'){
     if(a.inFinal) h+=`<button onclick="go('final')">📋 병합은 최종 탭에서 →</button>`;
     else h+=`<div class="grp"><button class="${view==='act'?'on':''}" onclick="setView('${a.id}','act')">✏️ 활동 입력</button><button class="${view==='merge'?'on':''}" onclick="setView('${a.id}','merge')">📋 병합</button></div>`;
-    if(view==='act') h+=`<select onchange="UI.filter['${a.id}']=this.value;render()"><option value="all">활동 전체 보기</option>${a.acts.map(x=>`<option value="${x.id}" ${filter===x.id?'selected':''}>${esc(x.name)}만 보기</option>`).join('')}</select>`;
+    if(view==='act') h+=`<select onchange="UI.filter['${a.id}']=this.value;render();window.scrollTo(0,0)"><option value="all">활동 전체 보기</option>${a.acts.length?`<optgroup label="공통 활동">${a.acts.map(x=>`<option value="${x.id}" ${filter===x.id?'selected':''}>${esc(x.name)}만 보기</option>`).join('')}</optgroup>`:''}${exStu?`<optgroup label="개별 활동"><option value="ex:*" ${filter==='ex:*'?'selected':''}>개별 활동 모두 (${exStu}명)</option>${[...exNames].sort((p,q)=>q[1]-p[1]||p[0].localeCompare(q[0],'ko')).map(([n,c])=>`<option value="exn:${esc(n)}" ${filter==='exn:'+n?'selected':''}>${esc(n)} (${c}명)</option>`).join('')}</optgroup>`:''}</select>`;
   }
   h+=`<select onchange="jump(this.value);this.selectedIndex=0"><option value="">학생 바로가기…</option>${studs.map(s=>`<option value="${s.id}">${esc(s.hakbun)} ${esc(s.name)}</option>`).join('')}</select>`;
   h+=`</div>${outRow()}</div>`;
@@ -698,7 +701,9 @@ function renderArea(a){
 
   if(view==='act'&&!a.acts.length) h+=`<div class="hint">공통 활동이 없습니다. <a href="#" onclick="OPEN['a${a.id}']=true;go('settings');return false">설정에서 활동 추가</a> 또는 학생별 [+ 개별 활동]을 쓰세요.</div>`;
   if(!studs.length) h+=`<div class="empty">명단에 학생이 없습니다.</div>`;
+  if(view==='act'&&isExF(filter)) h+=`<div class="hint">개별 활동이 있는 학생만 보고 있습니다. 보기만 바뀌고, 다른 학생에게는 아무것도 추가되지 않습니다. <a href="#" onclick="UI.filter['${a.id}']='all';render();return false">활동 전체 보기로</a></div>`;
   for(const s of studs){
+    if(view==='act'&&isExF(filter)&&!actsFor(a,sd(a.id,s.id)).some(x=>actMatch(x,filter))) continue;
     if(view==='act') h+=actCard(a,s,filter);
     else if(view==='merge') h+=mergeCard(a,s);
     else h+=singleCard(a,s);
@@ -730,9 +735,18 @@ function outRow(){
 function setView(aid,v){UI.view[aid]=v;render();window.scrollTo(0,0);}
 function jump(sid){if(!sid)return;const el=document.getElementById('c_'+sid);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 
+/* 활동 보기 필터: 'all' · 공통 활동 id · 'ex:*'(개별 활동 모두) · 'exn:이름'(그 이름의 개별 활동) */
+const exName=x=>(x.name||'').trim()||'(이름 없음)';
+const isExF=f=>f==='ex:*'||String(f).startsWith('exn:');
+function actMatch(x,f){
+  if(f==='all') return true;
+  if(f==='ex:*') return !!x.extra;
+  if(String(f).startsWith('exn:')) return !!x.extra&&exName(x)===f.slice(4);
+  return x.id===f;
+}
 function actCard(a,s,filter){
   const d=sd(a.id,s.id);
-  const list=actsFor(a,d).filter(x=>filter==='all'||x.id===filter);
+  const list=actsFor(a,d).filter(x=>actMatch(x,filter));
   const sum=nb(autoText(a,d))+hopeB(a,s.id);
   let h=`<div class="card" id="c_${s.id}"><div class="card-h"><span class="stu">${esc(s.hakbun)} ${esc(s.name)}</span>${a.hope?hopeInput(a,s):''}<span class="spacer"></span>
     <span class="bytes ${sum>a.limit?'over':''}" id="sum_${s.id}">${a.hope?'체크+희망분야':'체크 합계'} ${fmt(sum)} / ${fmt(a.limit)}B</span>
@@ -885,12 +899,13 @@ function doPrint(){
   const view=a.type==='single'?'single':(a.inFinal?'act':(UI.view[a.id]||'act'));
   const filter=UI.filter[a.id]||'all';
   const vl={act:'활동별 확인지',merge:'병합본',single:''}[view];
-  let h=`<div class="ptitle">${DB.year}학년도 ${esc(a.name)} · ${esc(r.name)} ${vl}${view==='act'&&filter!=='all'?' ('+esc(a.acts.find(x=>x.id===filter)?.name||'')+')':''}</div>`;
+  let h=`<div class="ptitle">${DB.year}학년도 ${esc(a.name)} · ${esc(r.name)} ${vl}${view==='act'&&filter!=='all'?' ('+esc(filter==='ex:*'?'개별 활동':isExF(filter)?filter.slice(4):a.acts.find(x=>x.id===filter)?.name||'')+')':''}</div>`;
   for(const s of sortedStudents(r)){
     const d=sd(a.id,s.id);
+    if(view==='act'&&isExF(filter)&&!actsFor(a,d).some(x=>actMatch(x,filter))) continue;
     h+=`<div class="pcard">`;
     if(view==='act'){
-      const list=actsFor(a,d).filter(x=>filter==='all'||x.id===filter);
+      const list=actsFor(a,d).filter(x=>actMatch(x,filter));
       h+=`<div class="phead"><span>${esc(s.hakbun)} ${esc(s.name)}${a.hope?` <span class="pb">· 희망분야: ${esc(d.hope||'')||'＿＿＿＿'}</span>`:''}</span><span class="pb">한도 ${fmt(a.limit)}B · 체크 합계 ${fmt(nb(autoText(a,d))+hopeB(a,s.id))}B</span></div>`;
       for(const x of list){
         const v=d.acts[x.id]||{};
